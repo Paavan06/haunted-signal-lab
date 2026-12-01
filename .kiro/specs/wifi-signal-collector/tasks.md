@@ -63,7 +63,7 @@ Implement `collector/collector.py` as a single-file Python 3.11 CLI tool (standa
     - Generate connected blocks containing the exact Privacy_Key labels (`"Physical address"`, `"AP BSSID"`, `"SSID"`, `"Profile"`, `"GUID"`, `"Description"`) with sentinel values; assert none appear in the returned `Reading`
     - **Validates: Requirements 3.7, 9.1, 9.2**
 
-- [ ] 3. Implement the JSON writer
+- [x] 3. Implement the JSON writer
   - [x] 3.1 Implement `append_reading(path: str, obj: str, repeat: int, reading: Reading) -> None`
     - Load existing JSON array from `path` (treat `FileNotFoundError` and `JSONDecodeError` as empty list; treat non-array top-level as empty list)
     - Build record dict with keys `object`, `repeat`, `timestamp`, `rssi`, `signal`, `band`, `channel` — no `MAC`, `BSSID`, or `SSID`
@@ -78,7 +78,7 @@ Implement `collector/collector.py` as a single-file Python 3.11 CLI tool (standa
     - After upserting, recompute `gain_db` for ALL entries: find baseline `avg_rssi` from the entry for `baseline_obj`; set `gain_db = round(entry_avg_rssi − baseline_avg_rssi, 2)` for each entry; set baseline entry's own `gain_db = 0.0`; set all entries to `null` if baseline is not found or `baseline_obj` is falsy
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
-  - [-] 3.3 Write unit tests for `append_reading` and `update_results`
+  - [x] 3.3 Write unit tests for `append_reading` and `update_results`
     - `append_reading` to absent file → creates file with one element
     - `append_reading` twice → two elements in array
     - `append_reading` with corrupt JSON → overwrites with single-element array
@@ -89,36 +89,36 @@ Implement `collector/collector.py` as a single-file Python 3.11 CLI tool (standa
     - `update_results` stores `dropouts` field correctly
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 5.1, 5.2, 5.3, 5.4, 5.7_
 
-  - [-] 3.4 Write property test for `append_reading` — Property 4 (round-trip)
+  - [x] 3.4 Write property test for `append_reading` — Property 4 (round-trip)
     - **Property 4: readings.json round-trip**
     - Generate N `Reading` instances with varying field values; call `append_reading` N times; reload file; assert all N records match inputs exactly (int/str by equality, float within 0.001)
     - **Validates: Requirements 4.1, 8.1, 8.2**
 
-  - [-] 3.5 Write property test for `update_results` — Property 5 (upsert idempotence)
+  - [x] 3.5 Write property test for `update_results` — Property 5 (upsert idempotence)
     - **Property 5: results.json upsert is idempotent for same object**
     - Call `update_results` twice with the same readings list and the same `dropouts` count; assert the resulting file has exactly one entry for the object and both calls produce identical content (including `dropouts`)
     - **Validates: Requirements 5.1, 5.2**
 
-  - [-] 3.6 Write property test for `update_results` — Property 6 (gain_db correctness)
+  - [x] 3.6 Write property test for `update_results` — Property 6 (gain_db correctness)
     - **Property 6: gain_db correctness and null behaviour**
     - For baseline present: assert `gain_db == round(avg_rssi − baseline_avg_rssi, 2)` across a range of rssi values; assert baseline entry's own `gain_db == 0.0`
     - For baseline absent: assert `gain_db is None`
     - **Validates: Requirements 5.3, 5.4, 5.6**
 
-  - [-] 3.7 Write property test for `append_reading` — Property 8 (privacy in records)
+  - [x] 3.7 Write property test for `append_reading` — Property 8 (privacy in records)
     - **Property 8: readings.json records never contain privacy-sensitive fields**
     - For arbitrary `Reading` inputs, assert no key or value in the written JSON record corresponds to `MAC`, `BSSID`, or `SSID`
     - **Validates: Requirements 4.3, 9.1**
 
-- [~] 4. Checkpoint — Ensure all tests pass
+- [x] 4. Checkpoint — Ensure all tests pass
   - Run `python -m unittest collector/test_collector.py` and confirm all tests pass; ask the user if questions arise.
 
-- [ ] 5. Implement the test runner and serve runner
-  - [~] 5.1 Implement helper `countdown(seconds: int, label: str) -> None`
+- [x] 5. Implement the test runner and serve runner
+  - [x] 5.1 Implement helper `countdown(seconds: int, label: str) -> None`
     - Loop from `seconds` down to 1, printing `\r{label} {remaining:3d}s remaining...` with `end=""` and `flush=True`; print a final newline
     - _Requirements: 6.3_
 
-  - [~] 5.2 Implement `run_test(adapter: str, obj: str, seconds: int, repeat: int, baseline: str, readings_path: str, results_path: str) -> None`
+  - [x] 5.2 Implement `run_test(adapter: str, obj: str, seconds: int, repeat: int, baseline: str, readings_path: str, results_path: str) -> None`
     - Accept `--baseline` argument (default `"baseline"`); pass it to `update_results`
     - For each repeat (1-based): call `countdown(15, "Next repeat in")` before repeats 2+
     - Inner polling loop: record start time, poll every 2 s (sleep = max(0, 2 − elapsed)); call `run_netsh()`, catch `RuntimeError` (print warning, increment `dropout_count`, skip); call `parse_adapter_block`, handle `None` with skip message per requirement 6.8 and increment `dropout_count`
@@ -127,7 +127,7 @@ Implement `collector/collector.py` as a single-file Python 3.11 CLI tool (standa
     - If the entire run across all repeats captures zero valid readings: print `"[ghost] signal lost"` and return without calling `update_results`
     - _Requirements: 2.2, 2.4, 2.5, 6.1, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11_
 
-  - [~] 5.3 Implement `run_serve(adapter: str, port: int, dashboard_dir: str) -> None`
+  - [x] 5.3 Implement `run_serve(adapter: str, port: int, dashboard_dir: str) -> None`
     - Subclass `http.server.BaseHTTPRequestHandler`; strip query strings using `urllib.parse.urlparse(self.path).path` before routing
     - Route `GET "/"` to serve `dashboard/index.html`
     - Route `GET /api/live`: invoke `run_netsh` → `parse_adapter_block` → return JSON with `Cache-Control: no-store` header; return `{"error": "..."}` with HTTP 200 and `Cache-Control: no-store` if result is `None`; never include MAC/BSSID/SSID in response
@@ -135,8 +135,8 @@ Implement `collector/collector.py` as a single-file Python 3.11 CLI tool (standa
     - Bind `ThreadingHTTPServer` to `("127.0.0.1", port)`; catch `OSError` on bind and print port-haunted message then exit with code 1
     - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 9.1_
 
-- [ ] 6. Implement the CLI entry point and wire everything together
-  - [~] 6.1 Implement `main() -> None`
+- [x] 6. Implement the CLI entry point and wire everything together
+  - [x] 6.1 Implement `main() -> None`
     - Create `ArgumentParser` with global `--adapter` (default `"Wi-Fi 3"`)
     - Add `test` sub-parser with `--object` (required str), `--seconds` (int, default 30), `--repeat` (int, default 1), `--baseline` (str, default `"baseline"`); validate `--seconds` and `--repeat` both ≥ 1 and exit code 2 on failure
     - Add `serve` sub-parser with `--port` (int, default 8765); validate 1–65535 and exit code 2 on failure
@@ -145,14 +145,14 @@ Implement `collector/collector.py` as a single-file Python 3.11 CLI tool (standa
     - Add `if __name__ == "__main__": main()` guard at module bottom
     - _Requirements: 1.1, 1.2, 1.3, 4.7, 5.8, 6.1, 6.2, 7.1, 7.2_
 
-  - [~] 6.2 Write unit tests for CLI argument validation
+  - [x] 6.2 Write unit tests for CLI argument validation
     - `--seconds 0` exits with code 2
     - `--repeat 0` exits with code 2
     - `--port 0` exits with code 2
     - `--port 65536` exits with code 2
     - _Requirements: 6.2, 7.2_
 
-- [~] 7. Final checkpoint — Ensure all tests pass
+- [x] 7. Final checkpoint — Ensure all tests pass
   - Run `python -m unittest collector/test_collector.py` and confirm all tests pass; ask the user if questions arise.
 
 ## Notes

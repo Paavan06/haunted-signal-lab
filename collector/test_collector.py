@@ -1576,3 +1576,243 @@ class TestAppendReadingRoundTrip(unittest.TestCase):
                             self.assertEqual(record["channel"], reading.channel)
                             self.assertEqual(record["timestamp"], reading.timestamp)
                             self.assertEqual(record["band"], reading.band)
+
+
+# ---------------------------------------------------------------------------
+# Task 6.2 — CLI argument validation unit tests
+# ---------------------------------------------------------------------------
+
+class TestMainCLIArgumentValidation(unittest.TestCase):
+    """Unit tests for main() CLI argument validation.
+
+    Validates: Requirements 6.2, 7.2
+    """
+
+    def _run_main_with_argv(self, argv: list[str]) -> int:
+        """
+        Invoke main() with the given sys.argv and return the SystemExit code.
+        run_test and run_serve are patched to no-ops so only argument parsing
+        and validation execute.
+        """
+        with patch("sys.argv", argv), \
+             patch("collector.run_test"), \
+             patch("collector.run_serve"):
+            from collector import main
+            with self.assertRaises(SystemExit) as ctx:
+                main()
+            return ctx.exception.code
+
+    # ------------------------------------------------------------------
+    # test sub-command: --seconds 0 → exit code 2
+    # ------------------------------------------------------------------
+    def test_seconds_zero_exits_with_code_2(self):
+        """--seconds 0 is below the minimum of 1; argparse must exit with code 2."""
+        code = self._run_main_with_argv(
+            ["collector", "test", "--object", "wok", "--seconds", "0"]
+        )
+        self.assertEqual(code, 2)
+
+    # ------------------------------------------------------------------
+    # test sub-command: --repeat 0 → exit code 2
+    # ------------------------------------------------------------------
+    def test_repeat_zero_exits_with_code_2(self):
+        """--repeat 0 is below the minimum of 1; argparse must exit with code 2."""
+        code = self._run_main_with_argv(
+            ["collector", "test", "--object", "wok", "--repeat", "0"]
+        )
+        self.assertEqual(code, 2)
+
+    # ------------------------------------------------------------------
+    # serve sub-command: --port 0 → exit code 2
+    # ------------------------------------------------------------------
+    def test_port_zero_exits_with_code_2(self):
+        """--port 0 is outside 1–65535; argparse must exit with code 2."""
+        code = self._run_main_with_argv(
+            ["collector", "serve", "--port", "0"]
+        )
+        self.assertEqual(code, 2)
+
+    # ------------------------------------------------------------------
+    # serve sub-command: --port 65536 → exit code 2
+    # ------------------------------------------------------------------
+    def test_port_65536_exits_with_code_2(self):
+        """--port 65536 is outside 1–65535; argparse must exit with code 2."""
+        code = self._run_main_with_argv(
+            ["collector", "serve", "--port", "65536"]
+        )
+        self.assertEqual(code, 2)
+
+
+# ---------------------------------------------------------------------------
+# Fix 1 — Port-in-use check on Windows (Requirements 1.3, 1.4)
+# ---------------------------------------------------------------------------
+
+class TestRunServePortInUse(unittest.TestCase):
+    """
+    Verify that run_serve prints the port-haunted message and calls sys.exit(1)
+    when the socket bind raises OSError.
+
+    Validates: Requirements 1.3, 1.4
+    """
+
+    def test_busy_port_prints_message_and_exits_1(self):
+        import io
+        from collector import run_serve
+
+        # Build a fake socket whose bind() raises OSError.
+        fake_sock = MagicMock()
+        fake_sock.bind.side_effect = OSError("address already in use")
+
+        with patch("socket.socket", return_value=fake_sock), \
+             patch("sys.stdout", new_callable=io.StringIO) as mock_out, \
+             self.assertRaises(SystemExit) as cm:
+            run_serve("Wi-Fi", 8765, "/tmp/dash")
+
+        self.assertEqual(cm.exception.code, 1)
+        self.assertIn("haunted", mock_out.getvalue())
+
+
+# ---------------------------------------------------------------------------
+# Fix 2 — Ctrl+C during test shows traceback (Requirements 2.1, 2.2, 2.3)
+# ---------------------------------------------------------------------------
+
+class TestMainKeyboardInterrupt(unittest.TestCase):
+    """
+    Verify that a KeyboardInterrupt raised inside run_test is caught by main(),
+    prints the cancelled message, and does not propagate as a non-zero SystemExit.
+
+    Validates: Requirements 2.1, 2.2, 2.3
+    """
+
+    def test_ctrl_c_during_test_prints_cancelled(self):
+        import io
+        from collector import main
+
+        argv = [
+            "collector", "--adapter", "Wi-Fi",
+            "test", "--object", "mug", "--seconds", "2", "--repeat", "1",
+        ]
+
+        exit_code = None
+        with patch("sys.argv", argv), \
+             patch("collector.run_test", side_effect=KeyboardInterrupt), \
+             patch("sys.stdout", new_callable=io.StringIO) as mock_out:
+            try:
+                main()
+            except SystemExit as exc:
+                exit_code = exc.code
+
+        output = mock_out.getvalue()
+        self.assertIn("[ghost] run cancelled", output)
+        # A clean (None) or zero exit is acceptable; non-zero is not.
+        self.assertNotEqual(exit_code, 1)
+        self.assertNotEqual(exit_code, 2)
+
+
+# ---------------------------------------------------------------------------
+# Fix 3 — Re-running test for the same object leaves stale readings
+#          (Requirements 3.1, 3.2, 3.3)
+# ---------------------------------------------------------------------------
+
+class TestRunTestStaleReadingsCleared(unittest.TestCase):
+    """
+    Verify that run_test removes all pre-existing records for the target object
+    from readings.json before writing new ones, while leaving records for other
+    objects untouched.
+
+    Validates: Requirements 3.1, 3.3
+    Property 1: Stale-record purge preserves unrelated objects
+    """
+
+    def _make_reading(self):
+        return Reading(
+            timestamp="2024-10-31T22:00:00Z",
+            rssi=-60,
+            signal=70,
+            band="5 GHz",
+            channel=36,
+            rx_rate=300.0,
+            tx_rate=300.0,
+        )
+
+    def test_stale_records_replaced_unrelated_records_preserved(self):
+        from collector import run_test
+
+        with tempfile.TemporaryDirectory() as td:
+            readings_path = os.path.join(td, "readings.json")
+            results_path = os.path.join(td, "results.json")
+            reading = self._make_reading()
+
+            # Pre-populate: two stale "wok" records and one "shelf" record.
+            append_reading(readings_path, "wok", 1, reading)
+            append_reading(readings_path, "wok", 1, reading)
+            append_reading(readings_path, "shelf", 1, reading)
+
+            # Confirm the stale records are present.
+            import json
+            with open(readings_path) as fh:
+                before = json.load(fh)
+            self.assertEqual(sum(1 for r in before if r["object"] == "wok"), 2)
+            self.assertEqual(sum(1 for r in before if r["object"] == "shelf"), 1)
+
+            # Mock netsh + parse to return exactly one valid reading.
+            with patch("collector.run_netsh", return_value="<netsh output>"), \
+                 patch("collector.parse_adapter_block", return_value=reading), \
+                 patch("collector.countdown"):
+                run_test(
+                    adapter="Wi-Fi",
+                    obj="wok",
+                    seconds=2,
+                    repeat=1,
+                    baseline="baseline",
+                    readings_path=readings_path,
+                    results_path=results_path,
+                )
+
+            with open(readings_path) as fh:
+                after = json.load(fh)
+
+            wok_records = [r for r in after if r["object"] == "wok"]
+            shelf_records = [r for r in after if r["object"] == "shelf"]
+
+            # Exactly the readings written by this run_test call (one interval of
+            # 2 s → max(1, int(2/2)) = 1 poll).
+            self.assertEqual(len(wok_records), 1,
+                             f"Expected 1 wok record after re-run, got {len(wok_records)}")
+            # The unrelated shelf record must be untouched.
+            self.assertEqual(len(shelf_records), 1,
+                             f"Expected 1 shelf record preserved, got {len(shelf_records)}")
+
+    def test_missing_readings_file_created_before_loop(self):
+        """
+        Validates: Requirements 3.2
+        If readings_path does not exist, run_test must create it before the
+        measurement loop.
+        """
+        from collector import run_test
+        import json
+
+        with tempfile.TemporaryDirectory() as td:
+            readings_path = os.path.join(td, "readings.json")
+            results_path = os.path.join(td, "results.json")
+            reading = self._make_reading()
+
+            self.assertFalse(os.path.exists(readings_path))
+
+            with patch("collector.run_netsh", return_value="<netsh output>"), \
+                 patch("collector.parse_adapter_block", return_value=reading), \
+                 patch("collector.countdown"):
+                run_test(
+                    adapter="Wi-Fi",
+                    obj="new-object",
+                    seconds=2,
+                    repeat=1,
+                    baseline="baseline",
+                    readings_path=readings_path,
+                    results_path=results_path,
+                )
+
+            self.assertTrue(os.path.exists(readings_path))
+            with open(readings_path) as fh:
+                data = json.load(fh)
+            self.assertIsInstance(data, list)

@@ -16,14 +16,22 @@ Never captures, stores, or displays MAC address, BSSID, or SSID.
 import subprocess
 import json
 import os
+import sys
 import time
 import datetime
 from datetime import timezone
 import argparse
 import http.server
 import mimetypes
+import urllib.parse
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional
+
+
+class _StrictServer(http.server.ThreadingHTTPServer):
+    """ThreadingHTTPServer with SO_REUSEADDR disabled for correct port-busy detection on Windows."""
+    allow_reuse_address = False
 
 
 @dataclass
@@ -303,3 +311,345 @@ def update_results(
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         json.dump(results, f, indent=2)
+
+
+def countdown(seconds: int, label: str) -> None:
+    """
+    Count down from `seconds` to 1, printing an in-place progress line.
+    Prints a final newline when done.
+    """
+    for remaining in range(seconds, 0, -1):
+        print(f"\r{label} {remaining:3d}s remaining...", end="", flush=True)
+        time.sleep(1)
+    print()
+
+
+def run_test(
+    adapter: str,
+    obj: str,
+    seconds: int,
+    repeat: int,
+    baseline: str,
+    readings_path: str,
+    results_path: str,
+) -> None:
+    """
+    Run `repeat` measurement rounds of `seconds` each for `adapter`.
+
+    - Waits 15 s (with in-place countdown) before every round except the first.
+    - Polls every 2 s; increments dropout_count on RuntimeError or None reading.
+    - Prints each live Reading and per-round avg/min/max rssi summary.
+    - Calls append_reading for every successful reading.
+    - Calls update_results (with ALL readings collected so far and cumulative
+      dropout_count) after each round that has at least one valid reading.
+    - Prints "[ghost] signal lost" and continues if a round has zero readings.
+    - If the entire run has zero valid readings, prints "[ghost] signal lost"
+      and returns without calling update_results.
+    """
+    all_readings: list[Reading] = []
+    dropout_count: int = 0
+
+    # --- Clear stale readings for this object --------------------------------
+    if not os.path.exists(readings_path):
+        with open(readings_path, "w", encoding="utf-8") as _fh:
+            json.dump([], _fh)
+
+    try:
+        with open(readings_path, encoding="utf-8") as _fh:
+            _existing: list = json.load(_fh)
+        if not isinstance(_existing, list):
+            _existing = []
+    except (json.JSONDecodeError, OSError):
+        _existing = []
+
+    _filtered = [r for r in _existing if r.get("object") != obj]
+    with open(readings_path, "w", encoding="utf-8") as _fh:
+        json.dump(_filtered, _fh, indent=2)
+    # -------------------------------------------------------------------------
+
+    for rep in range(1, repeat + 1):
+        # 15-second countdown before every repeat after the first.
+        if rep > 1:
+            countdown(15, "Next repeat in")
+
+        repeat_readings: list[Reading] = []
+        interval_start = time.monotonic()
+        intervals = max(1, int(seconds / 2))
+
+        for _ in range(intervals):
+            # Align each poll to its scheduled 2-second slot.
+            elapsed = time.monotonic() - interval_start
+            sleep_duration = max(0.0, 2.0 - elapsed)
+            time.sleep(sleep_duration)
+            interval_start = time.monotonic()
+
+            # --- netsh call --------------------------------------------------
+            try:
+                text = run_netsh()
+            except RuntimeError as exc:
+                print(f"[warning] netsh failed: {exc} — skipping interval")
+                dropout_count += 1
+                continue
+
+            # --- parse -------------------------------------------------------
+            reading = parse_adapter_block(text, adapter)
+            if reading is None:
+                print(
+                    f"[ghost] adapter '{adapter}' not found or not connected — skipping"
+                )
+                dropout_count += 1
+                continue
+
+            # --- successful reading ------------------------------------------
+            print(
+                f"  ts={reading.timestamp}  rssi={reading.rssi} dBm"
+                f"  signal={reading.signal}%  band={reading.band}"
+                f"  ch={reading.channel}"
+                f"  rx={reading.rx_rate} Mbps  tx={reading.tx_rate} Mbps"
+            )
+            append_reading(readings_path, obj, rep, reading)
+            repeat_readings.append(reading)
+            all_readings.append(reading)
+
+        # --- per-repeat summary ----------------------------------------------
+        if not repeat_readings:
+            print(f"[ghost] signal lost")
+            continue
+
+        rssi_vals = [r.rssi for r in repeat_readings]
+        avg_r = round(sum(rssi_vals) / len(rssi_vals), 2)
+        print(
+            f"  [repeat {rep}] avg_rssi={avg_r} dBm  "
+            f"min={min(rssi_vals)}  max={max(rssi_vals)}"
+        )
+        update_results(results_path, obj, all_readings, baseline, dropout_count)
+
+    # --- end of run ----------------------------------------------------------
+    if not all_readings:
+        print("[ghost] signal lost")
+
+
+def run_serve(adapter: str, port: int, dashboard_dir: str) -> None:
+    """
+    Start a ThreadingHTTPServer on `port` bound to 127.0.0.1.
+    Serves files from `dashboard_dir`.
+
+    GET /         → serve dashboard/index.html
+    GET /api/live → run_netsh → parse → JSON (Cache-Control: no-store);
+                    {"error": "..."} with HTTP 200 + Cache-Control: no-store if None
+    All other GET → static file from dashboard_dir with path-traversal check;
+                    403 if outside dashboard_dir, 404 if file absent
+
+    Binds to 127.0.0.1 only.  Catches OSError on bind and exits with code 1.
+    Never returns MAC, BSSID, SSID, or any Privacy_Key-derived value.
+    """
+    dashboard_real = os.path.realpath(dashboard_dir)
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+
+        def log_message(self, fmt: str, *args) -> None:  # type: ignore[override]
+            # Suppress the default per-request console noise; keep it quiet.
+            pass
+
+        def _send_json(self, payload: dict) -> None:
+            body = json.dumps(payload, indent=2).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:  # type: ignore[override]
+            # Strip query string before routing.
+            path = urllib.parse.urlparse(self.path).path
+
+            # --- /api/live ---------------------------------------------------
+            if path == "/api/live":
+                try:
+                    text = run_netsh()
+                    reading = parse_adapter_block(text, adapter)
+                except RuntimeError as exc:
+                    self._send_json({"error": str(exc)})
+                    return
+
+                if reading is None:
+                    self._send_json(
+                        {"error": f"adapter '{adapter}' not found or not connected"}
+                    )
+                    return
+
+                # Build response from Reading — explicitly exclude Privacy_Keys.
+                self._send_json(
+                    {
+                        "timestamp": reading.timestamp,
+                        "rssi": reading.rssi,
+                        "signal": reading.signal,
+                        "band": reading.band,
+                        "channel": reading.channel,
+                        "rx_rate": reading.rx_rate,
+                        "tx_rate": reading.tx_rate,
+                    }
+                )
+                return
+
+            # --- "/" → index.html --------------------------------------------
+            if path == "/":
+                path = "/index.html"
+
+            # --- Static files ------------------------------------------------
+            # Remove leading slash and join with the dashboard directory.
+            rel = path.lstrip("/")
+            candidate = os.path.realpath(os.path.join(dashboard_real, rel))
+
+            # Path-traversal check: resolved path must be inside dashboard_dir.
+            if not candidate.startswith(dashboard_real + os.sep) and candidate != dashboard_real:
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
+            if not os.path.isfile(candidate):
+                self.send_response(404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
+            content_type, _ = mimetypes.guess_type(candidate)
+            if not content_type:
+                content_type = "application/octet-stream"
+
+            with open(candidate, "rb") as fh:
+                body = fh.read()
+
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    try:
+        server = _StrictServer(("127.0.0.1", port), _Handler)
+    except OSError:
+        print(f"[ghost] port {port} is haunted — try another")
+        sys.exit(1)
+
+    print(f"[haunted-signal-lab] serving on http://127.0.0.1:{port}/")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[haunted-signal-lab] server stopped.")
+        server.server_close()
+
+
+def main() -> None:
+    """
+    CLI entry-point for the Haunted Signal Lab collector.
+
+    Sub-commands
+    ------------
+    test   – structured measurement run (see run_test)
+    serve  – local HTTP server with live API (see run_serve)
+    """
+    _DATA_DIR = Path(__file__).parent.parent / "dashboard" / "data"
+    readings_path = str(_DATA_DIR / "readings.json")
+    results_path = str(_DATA_DIR / "results.json")
+
+    parser = argparse.ArgumentParser(
+        prog="collector",
+        description="Haunted Signal Lab – WiFi signal strength collector",
+    )
+    parser.add_argument(
+        "--adapter",
+        default="Wi-Fi 3",
+        help="Name of the WiFi adapter as reported by netsh (default: 'Wi-Fi 3')",
+    )
+
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # ------------------------------------------------------------------
+    # test sub-command
+    # ------------------------------------------------------------------
+    test_parser = subparsers.add_parser(
+        "test",
+        help="Run structured measurement rounds and write readings/results JSON",
+    )
+    test_parser.add_argument(
+        "--object",
+        dest="object",
+        required=True,
+        help="Label for the object under test (e.g. 'baseline', 'foil-1')",
+    )
+    test_parser.add_argument(
+        "--seconds",
+        type=int,
+        default=30,
+        help="Duration of each measurement round in seconds (default: 30, min: 1)",
+    )
+    test_parser.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        help="Number of measurement rounds to run (default: 1, min: 1)",
+    )
+    test_parser.add_argument(
+        "--baseline",
+        default="baseline",
+        help="Object label to use as the dB gain baseline (default: 'baseline')",
+    )
+
+    # ------------------------------------------------------------------
+    # serve sub-command
+    # ------------------------------------------------------------------
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Start a local HTTP server that serves the dashboard and a live API",
+    )
+    serve_parser.add_argument(
+        "--port",
+        type=int,
+        default=8765,
+        help="TCP port to listen on (default: 8765, range: 1–65535)",
+    )
+
+    args = parser.parse_args()
+
+    # ------------------------------------------------------------------
+    # Validation
+    # ------------------------------------------------------------------
+    if args.command == "test":
+        if args.seconds < 1:
+            parser.error("--seconds must be >= 1")
+            sys.exit(2)
+        if args.repeat < 1:
+            parser.error("--repeat must be >= 1")
+            sys.exit(2)
+
+        try:
+            run_test(
+                adapter=args.adapter,
+                obj=args.object,
+                seconds=args.seconds,
+                repeat=args.repeat,
+                baseline=args.baseline,
+                readings_path=readings_path,
+                results_path=results_path,
+            )
+        except KeyboardInterrupt:
+            print("[ghost] run cancelled")
+
+    elif args.command == "serve":
+        if not (1 <= args.port <= 65535):
+            parser.error("--port must be between 1 and 65535")
+            sys.exit(2)
+
+        dashboard_dir = str(Path(__file__).parent.parent / "dashboard")
+        run_serve(
+            adapter=args.adapter,
+            port=args.port,
+            dashboard_dir=dashboard_dir,
+        )
+
+
+if __name__ == "__main__":
+    main()
