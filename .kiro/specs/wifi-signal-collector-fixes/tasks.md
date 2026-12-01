@@ -54,7 +54,7 @@ in `collector/test_collector.py`. All changes must keep
     - **Property 1: Stale-record purge preserves unrelated objects**
     - **Validates: Requirements 3.1**
 
-- [ ] 4. Checkpoint — run full test suite
+- [x] 4. Checkpoint — run full test suite
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

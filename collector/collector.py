@@ -350,6 +350,7 @@ def run_test(
     dropout_count: int = 0
 
     # --- Clear stale readings for this object --------------------------------
+    os.makedirs(os.path.dirname(readings_path), exist_ok=True)
     if not os.path.exists(readings_path):
         with open(readings_path, "w", encoding="utf-8") as _fh:
             json.dump([], _fh)

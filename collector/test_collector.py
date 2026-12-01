@@ -1816,3 +1816,42 @@ class TestRunTestStaleReadingsCleared(unittest.TestCase):
             with open(readings_path) as fh:
                 data = json.load(fh)
             self.assertIsInstance(data, list)
+
+
+# ---------------------------------------------------------------------------
+# Bugfix — run_test creates dashboard/data/ if it doesn't exist yet
+# ---------------------------------------------------------------------------
+
+class TestRunTestMissingDataDir(unittest.TestCase):
+    """run_test creates dashboard/data/ if it doesn't exist yet."""
+
+    def test_run_test_creates_missing_directory(self):
+        from collector import run_test, Reading
+
+        with tempfile.TemporaryDirectory() as td:
+            readings_path = os.path.join(td, "data", "readings.json")
+            results_path  = os.path.join(td, "data", "results.json")
+            # Neither td/data/ nor the files exist yet.
+
+            fake_reading = Reading(
+                timestamp="2024-10-31T22:00:00Z",
+                rssi=-60, signal=70, band="5 GHz",
+                channel=36, rx_rate=300.0, tx_rate=300.0,
+            )
+
+            with patch("collector.run_netsh", return_value=""), \
+                 patch("collector.parse_adapter_block",
+                        return_value=fake_reading), \
+                 patch("collector.countdown"):
+                run_test(
+                    adapter="Wi-Fi",
+                    obj="wok",
+                    seconds=2,
+                    repeat=1,
+                    baseline="baseline",
+                    readings_path=readings_path,
+                    results_path=results_path,
+                )
+
+            self.assertTrue(os.path.isfile(readings_path),
+                            "readings.json was not created")
