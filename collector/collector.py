@@ -281,6 +281,7 @@ def update_results(
         "avg_signal": round(sum(r.signal for r in readings) / len(readings), 2),
         "gain_db": None,  # filled in by global recompute below
         "dropouts": dropouts,
+        "baseline": baseline_obj or "baseline",
     }
 
     # Upsert: replace existing entry for obj, or append if not found.
@@ -291,26 +292,69 @@ def update_results(
     else:
         results.append(new_entry)
 
-    # Global gain_db recompute: locate baseline avg_rssi.
-    baseline_rssi: Optional[float] = None
-    if baseline_obj:
-        for entry in results:
-            if entry["object"] == baseline_obj:
-                baseline_rssi = entry["avg_rssi"]
-                break
+    # After upsert, recompute gain_db for every entry individually.
+    # Build a lookup: object name -> avg_rssi
+    rssi_by_obj = {e["object"]: e["avg_rssi"] for e in results}
 
-    # Apply gain_db to every entry.
     for entry in results:
-        if baseline_rssi is None:
-            entry["gain_db"] = None
-        elif entry["object"] == baseline_obj:
-            entry["gain_db"] = 0.0
+        b = entry.get("baseline", "baseline")
+        if b and b in rssi_by_obj:
+            baseline_rssi = rssi_by_obj[b]
+            if entry["object"] == b:
+                entry["gain_db"] = 0.0
+            else:
+                entry["gain_db"] = round(entry["avg_rssi"] - baseline_rssi, 2)
         else:
-            entry["gain_db"] = round(entry["avg_rssi"] - baseline_rssi, 2)
+            entry["gain_db"] = None
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         json.dump(results, f, indent=2)
+
+
+def run_rebaseline(path: str, obj: str, new_baseline: str) -> None:
+    """
+    Change the baseline for `obj` in results.json and recompute gain_db
+    for all entries. Never touches readings.json or any avg_rssi.
+    """
+    try:
+        with open(path) as f:
+            results: list[dict] = json.load(f)
+        if not isinstance(results, list):
+            raise ValueError("not a list")
+    except (FileNotFoundError, json.JSONDecodeError, ValueError) as exc:
+        print(f"[ghost] cannot read results: {exc}")
+        sys.exit(1)
+
+    obj_entry = next((e for e in results if e["object"] == obj), None)
+    if obj_entry is None:
+        print(f"[ghost] object '{obj}' not found in results")
+        sys.exit(1)
+
+    baseline_entry = next((e for e in results if e["object"] == new_baseline), None)
+    if baseline_entry is None:
+        print(f"[ghost] baseline '{new_baseline}' not found in results")
+        sys.exit(1)
+
+    obj_entry["baseline"] = new_baseline
+
+    # Recompute gain_db for all entries using their own "baseline" field.
+    rssi_by_obj = {e["object"]: e["avg_rssi"] for e in results}
+    for entry in results:
+        b = entry.get("baseline", "baseline")
+        if b and b in rssi_by_obj:
+            baseline_rssi = rssi_by_obj[b]
+            if entry["object"] == b:
+                entry["gain_db"] = 0.0
+            else:
+                entry["gain_db"] = round(entry["avg_rssi"] - baseline_rssi, 2)
+        else:
+            entry["gain_db"] = None
+
+    with open(path, "w") as f:
+        json.dump(results, f, indent=2)
+
+    print(f"[rebaseline] {obj} -> {new_baseline}")
 
 
 def countdown(seconds: int, label: str) -> None:
@@ -613,6 +657,18 @@ def main() -> None:
         help="TCP port to listen on (default: 8765, range: 1–65535)",
     )
 
+    # ------------------------------------------------------------------
+    # rebaseline sub-command
+    # ------------------------------------------------------------------
+    rebaseline_parser = subparsers.add_parser(
+        "rebaseline",
+        help="Change the baseline for an object and recompute gain_db",
+    )
+    rebaseline_parser.add_argument("--object", dest="object", required=True,
+        help="Object whose baseline to change")
+    rebaseline_parser.add_argument("--baseline", required=True,
+        help="New baseline object name")
+
     args = parser.parse_args()
 
     # ------------------------------------------------------------------
@@ -649,6 +705,13 @@ def main() -> None:
             adapter=args.adapter,
             port=args.port,
             dashboard_dir=dashboard_dir,
+        )
+
+    elif args.command == "rebaseline":
+        run_rebaseline(
+            path=results_path,
+            obj=args.object,
+            new_baseline=args.baseline,
         )
 
 

@@ -40,8 +40,9 @@
     "min_rssi": -50,
     "max_rssi": -37,
     "avg_signal": 100.0,
-    "gain_db": 8.85,
-    "dropouts": 0
+    "gain_db": 2.63,
+    "dropouts": 0,
+    "baseline": "baseline-end"
   },
   {
     "object": "baseline-end",

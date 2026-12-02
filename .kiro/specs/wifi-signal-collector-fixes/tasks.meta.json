@@ -17,6 +17,81 @@
         "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
         "timestamp": 1796142869285
       }
+    ],
+    "1. Fix 1 — Add `_StrictServer` and use it in `run_serve`": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796233304127
+      }
+    ],
+    "1.1 Write unit test `TestRunServePortInUse`": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796233308882
+      }
+    ],
+    "2. Fix 2 — Catch `KeyboardInterrupt` in `main()` for the `test` sub-command": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796233314785
+      }
+    ],
+    "2.1 Write unit test `TestMainKeyboardInterrupt`": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796233319631
+      }
+    ],
+    "3. Fix 3 — Clear stale readings at the start of `run_test`": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796233325105
+      }
+    ],
+    "3.1 Write unit test `TestRunTestStaleReadingsCleared`": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796233329446
+      }
+    ],
+    "5. Add `\"baseline\"` field to results.json entries and update `update_results`": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796233336508
+      },
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796234039707
+      }
+    ],
+    "6. Add `rebaseline` sub-command": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796234046231
+      }
+    ],
+    "7. Tests for per-object baseline and rebaseline": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796234052682
+      }
+    ],
+    "8. Checkpoint — run full test suite and execute rebaseline command": [
+      {
+        "executionId": "6a79e9d9-7ae5-4b8e-be35-609ba19a6a01",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796234058575
+      }
     ]
   }
 }

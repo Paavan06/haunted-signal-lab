@@ -12,6 +12,7 @@ from collector import (
     parse_adapter_block,
     Reading,
     run_netsh,
+    run_rebaseline,
     update_results,
 )
 
@@ -1855,3 +1856,162 @@ class TestRunTestMissingDataDir(unittest.TestCase):
 
             self.assertTrue(os.path.isfile(readings_path),
                             "readings.json was not created")
+
+
+class TestUpdateResultsPerObjectBaseline(unittest.TestCase):
+    """update_results stores 'baseline' field and computes gain_db per-entry."""
+
+    def test_baseline_field_stored(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            readings_a = [_make_reading(rssi=-50)]
+            readings_b = [_make_reading(rssi=-60)]
+            # Write "alpha" with baseline "alpha" (self-baseline)
+            update_results(path, "alpha", readings_a, "alpha", 0)
+            # Write "beta" with baseline "alpha"
+            update_results(path, "beta", readings_b, "alpha", 0)
+            with open(path) as f:
+                results = json.load(f)
+            by_obj = {e["object"]: e for e in results}
+            self.assertEqual(by_obj["alpha"]["baseline"], "alpha")
+            self.assertEqual(by_obj["beta"]["baseline"], "alpha")
+
+    def test_gain_db_per_entry_baseline(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            # Set up: gamma uses "alpha" as baseline, delta uses "gamma"
+            readings_a = [_make_reading(rssi=-48)]
+            readings_g = [_make_reading(rssi=-45)]
+            readings_d = [_make_reading(rssi=-43)]
+            update_results(path, "alpha", readings_a, "alpha", 0)
+            update_results(path, "gamma", readings_g, "alpha", 0)
+            update_results(path, "delta", readings_d, "gamma", 0)
+            with open(path) as f:
+                results = json.load(f)
+            by_obj = {e["object"]: e for e in results}
+            # alpha vs itself -> 0.0
+            self.assertEqual(by_obj["alpha"]["gain_db"], 0.0)
+            # gamma vs alpha: -45 - (-48) = 3.0
+            self.assertAlmostEqual(by_obj["gamma"]["gain_db"], 3.0, places=2)
+            # delta vs gamma: -43 - (-45) = 2.0
+            self.assertAlmostEqual(by_obj["delta"]["gain_db"], 2.0, places=2)
+
+    def test_avg_rssi_not_modified(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            readings = [_make_reading(rssi=-60), _make_reading(rssi=-40)]
+            update_results(path, "obj1", readings, "obj1", 0)
+            with open(path) as f:
+                results = json.load(f)
+            self.assertAlmostEqual(results[0]["avg_rssi"], -50.0, places=2)
+
+
+class TestRunRebaseline(unittest.TestCase):
+    """run_rebaseline changes baseline for one object and recomputes all gain_db."""
+
+    # Real avg_rssi values from the live results.json
+    _ENTRIES = [
+        {"object": "baseline",     "avg_rssi": -48.29, "baseline": "baseline"},
+        {"object": "wok",          "avg_rssi": -45.13, "baseline": "baseline"},
+        {"object": "strainer",     "avg_rssi": -43.02, "baseline": "baseline"},
+        {"object": "tin",          "avg_rssi": -39.44, "baseline": "baseline"},
+        {"object": "baseline-end", "avg_rssi": -42.07, "baseline": "baseline-end"},
+    ]
+
+    def _write_results(self, path: str) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        entries = []
+        for e in self._ENTRIES:
+            entry = dict(e)
+            # Compute initial gain_db vs "baseline"
+            baseline_rssi = -48.29
+            if entry["object"] == "baseline":
+                entry["gain_db"] = 0.0
+            elif entry["object"] == "baseline-end":
+                entry["gain_db"] = 0.0  # self-baseline
+            else:
+                entry["gain_db"] = round(entry["avg_rssi"] - baseline_rssi, 2)
+            entry["band"] = "5 GHz"
+            entry["samples"] = 45
+            entry["min_rssi"] = entry["avg_rssi"] - 5
+            entry["max_rssi"] = entry["avg_rssi"] + 5
+            entry["avg_signal"] = 99.0
+            entry["dropouts"] = 0
+            entries.append(entry)
+        with open(path, "w") as f:
+            json.dump(entries, f, indent=2)
+
+    def test_rebaseline_tin_to_baseline_end(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            self._write_results(path)
+            run_rebaseline(path, obj="tin", new_baseline="baseline-end")
+            with open(path) as f:
+                results = json.load(f)
+            by_obj = {e["object"]: e for e in results}
+            # tin -> baseline-end: -39.44 - (-42.07) = 2.63
+            self.assertAlmostEqual(by_obj["tin"]["gain_db"], 2.63, places=2)
+            # wok still uses "baseline": -45.13 - (-48.29) = 3.16
+            self.assertAlmostEqual(by_obj["wok"]["gain_db"], 3.16, places=2)
+            # strainer still uses "baseline": -43.02 - (-48.29) = 5.27
+            self.assertAlmostEqual(by_obj["strainer"]["gain_db"], 5.27, places=2)
+            # avg_rssi values unchanged
+            self.assertAlmostEqual(by_obj["tin"]["avg_rssi"], -39.44, places=2)
+            self.assertAlmostEqual(by_obj["baseline"]["avg_rssi"], -48.29, places=2)
+
+    def test_avg_rssi_not_modified(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            self._write_results(path)
+            run_rebaseline(path, obj="tin", new_baseline="baseline-end")
+            with open(path) as f:
+                results = json.load(f)
+            by_obj = {e["object"]: e for e in results}
+            for entry_def in self._ENTRIES:
+                self.assertAlmostEqual(
+                    by_obj[entry_def["object"]]["avg_rssi"],
+                    entry_def["avg_rssi"], places=2,
+                    msg=f"avg_rssi changed for {entry_def['object']}"
+                )
+
+
+class TestRebaselineErrors(unittest.TestCase):
+    """run_rebaseline exits 1 when object, baseline, or file is missing."""
+
+    _ENTRIES = [
+        {"object": "alpha", "avg_rssi": -50.0, "baseline": "alpha",
+         "band": "5 GHz", "samples": 10, "min_rssi": -55, "max_rssi": -45,
+         "avg_signal": 90.0, "gain_db": 0.0, "dropouts": 0},
+        {"object": "beta", "avg_rssi": -45.0, "baseline": "alpha",
+         "band": "5 GHz", "samples": 10, "min_rssi": -50, "max_rssi": -40,
+         "avg_signal": 92.0, "gain_db": 5.0, "dropouts": 0},
+    ]
+
+    def _write(self, path: str) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            json.dump(self._ENTRIES, f)
+
+    def test_missing_object_exits_1(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            self._write(path)
+            with self.assertRaises(SystemExit) as ctx:
+                run_rebaseline(path, obj="nonexistent", new_baseline="alpha")
+            self.assertEqual(ctx.exception.code, 1)
+
+    def test_missing_baseline_exits_1(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            self._write(path)
+            with self.assertRaises(SystemExit) as ctx:
+                run_rebaseline(path, obj="beta", new_baseline="nonexistent")
+            self.assertEqual(ctx.exception.code, 1)
+
+    def test_missing_file_exits_1(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "data", "results.json")
+            # Do NOT create the file
+            with self.assertRaises(SystemExit) as ctx:
+                run_rebaseline(path, obj="beta", new_baseline="alpha")
+            self.assertEqual(ctx.exception.code, 1)
