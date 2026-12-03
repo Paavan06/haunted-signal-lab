@@ -4,7 +4,7 @@
 
 A single-page static site deployed to Vercel that presents WiFi signal-booster experiment results in a spooky Halloween aesthetic. The page loads two JSON data files (`data/results.json` and `data/readings.json`), ranks the tested household objects by measured signal gain, animates a "ghost meter" signal strength display, attempts a live-data feed on startup, and explains the science behind the results — all without a build step, framework, or server runtime.
 
-The design prioritises clarity about measurement uncertainty: a prominent caveat note explains that the two-night setup drift (6.2 dB between baseline sessions) makes the ranking tentative. No SSID, BSSID, MAC address, or similar identifiers are ever rendered.
+The design prioritises clarity about measurement uncertainty: a prominent caveat note explains that the two-night setup drift (6.2 dB between baseline sessions) is larger than all of the measured gains, making the ranking tentative. No SSID, BSSID, MAC address, or similar identifiers are ever rendered.
 
 ## Architecture
 
@@ -90,7 +90,7 @@ interface LiveReading {
 ```
 
 **Responsibilities**:
-- Strip any field whose lowercase key contains "ssid", "bssid", "mac", or "physical_address" before storing data
+- Strip any field whose lowercase key is an exact match for "ssid", "bssid", "mac", or "physical_address" before storing data
 - Use `Promise.race` with a timeout promise to enforce the 2 s live-API deadline
 - Return `null` from `probeLive` on any error or timeout — never throw
 
@@ -108,31 +108,37 @@ interface LeaderboardRenderer {
 **Responsibilities**:
 - Filter: only objects whose `object` field does NOT start with `"baseline"`
 - Sort: descending by `gain_db`
-- Display: rank medal (🥇🥈🥉), object name, "Signal Boost" value in dB, avg_rssi, and which baseline applies
-- Annotate the tin's entry with a note that it used `baseline-end`
-- Never show raw RSSI without context; label it "Avg RSSI"
+- Display: object name (the data name "tin" is shown as "metal tin" through a display-name helper; data files are not renamed), gain_db formatted to two decimal places with sign ("+3.16 dB"), the object's own avg_rssi and its baseline's avg_rssi side by side labelled "Avg RSSI" and "Baseline Avg RSSI", and the baseline name
+- Annotate entries with `baseline === "baseline-end"` with an "alt baseline" label
+- NO rank medals, NO "winner" wording
 
 ### Component 3: GhostMeter
 
-**Purpose**: Animated circular or bar meter that visually represents signal strength. Supports two modes: replay (time-series from readings.json) and live (polling /api/live).
+**Purpose**: Animated circular arc meter representing signal strength relative to baseline (replay mode) or raw dBm (live mode).
 
 **Interface**:
 ```typescript
 interface GhostMeter {
-  mount(container: HTMLElement): void
-  startReplay(readings: ReadingEntry[]): void
+  mount(container: HTMLElement, results: ResultEntry[]): void
+  startReplay(readings: ReadingEntry[], baselineAvgRssi: number): void
   startLive(pollFn: () => Promise<LiveReading>): void
   stop(): void
 }
 ```
 
 **Responsibilities**:
-- Render a circular arc meter styled as a ghost's "aura" that fills with orange/green as signal strengthens
-- Advance one reading per ~500 ms in replay mode; loop when exhausted
-- Display rssi (dBm), signal%, band, channel as numeric readouts below the meter
+
+**Replay mode arc**: position = clamp((relDb + 10) / 20, 0, 1) * 180°, where relDb = reading.rssi − baselineAvgRssi. Scale runs −10 dB (left, 0°) to +10 dB (right, 180°), 0 at 90°. Arc colour interpolates hue 10°→120° as relDb goes −10→+10.
+
+**Live mode arc**: position = clamp((rssi − (−80)) / (−30 − (−80)), 0, 1) * 180°. Scale runs −80 dBm (left) to −30 dBm (right).
+
+Both modes display raw rssi. Replay also shows the relDb value rounded to one decimal place with sign. Scale labels are shown at arc endpoints.
+
 - Object selector dropdown drives which object's replay data is loaded; on change, restart replay for that object
-- In live mode: poll every 500 ms, update meter; ignore object selector while live
+- In live mode: ignore object selector while live
 - Display the mode badge ("👻 LIVE" or "🔁 REPLAY") in the header area
+- Poll in live mode: await each response, then wait 1 s before the next request (sequential, not concurrent)
+- After 3 consecutive live poll failures, switch to replay mode
 
 ### Component 4: SciencePanel
 
@@ -141,15 +147,15 @@ interface GhostMeter {
 **Interface**: Pure HTML, no JS logic needed.
 
 **Sections**:
-- **Signal Reflection**: Metal surfaces act as reflectors for radio waves (similar to a parabolic dish). Curved or bowl-shaped metal objects can focus reflected energy toward a receiver, increasing received power. The wok and strainer both produced measurable gains consistent with this effect.
-- **Faraday Cages**: A conductive enclosure attenuates electromagnetic fields by redistributing charges on its surface. The sealed tin *enclosed* the router. The +2.6 dB result most likely reflects partial wave leakage or reflection from the tin's exterior rather than any shielding effect — a true Faraday cage would have reduced the signal.
-- **Measurement Uncertainty**: RSSI varies moment-to-moment due to multipath, interference, and adapter firmware. All conclusions are based on 45-sample averages per run across 3 repeats. The 6.2 dB drift between the Day 1 and Day 2 baselines is larger than the tin's measured gain (2.6 dB), so the tin result should be treated as uncertain.
+- **Signal Reflection**: Metal surfaces act as reflectors for radio waves (similar to a parabolic dish). Curved or bowl-shaped metal objects can focus reflected energy toward a receiver, increasing received power. Reflection is a likely explanation for the gains observed for the wok, strainer, and metal tin — but it is not the only possible factor, and the results are not conclusive.
+- **Faraday Cages**: A conductive enclosure attenuates electromagnetic fields by redistributing charges on its surface. This is an established physics principle. None of the objects tested here were evaluated as Faraday cages; the gains measured for all three objects are more consistent with reflection than shielding. Objects were placed at the USB WiFi adapter, not the router, and the panel makes no claim about enclosing anything.
+- **Measurement Uncertainty**: RSSI varies moment-to-moment due to multipath, interference, and adapter firmware. All conclusions are based on 45-sample averages per run. The 6.2 dB drift between the Day 1 and Day 2 baselines is larger than all of the measured gains (wok +3.16 dB, strainer +5.27 dB, metal tin +2.63 dB), so no object can be declared the winner.
 
 ### Component 5: CaveatBanner
 
 **Purpose**: Keeps the measurement-uncertainty warning permanently visible.
 
-**Content**: "Measured over two nights, each object compared with that night's baseline. The empty-setup signal shifted 6.2 dB between nights, so this ranking is tentative. No winner can be declared with confidence."
+**Content**: "Measured over two nights, each object compared with that night's baseline. The empty-setup signal shifted 6.2 dB between nights — larger than all the measured gains — so this ranking is tentative. No winner can be declared with confidence."
 
 ## Data Models
 
@@ -180,7 +186,7 @@ sequenceDiagram
     Page->>DL: loadAll()
     DL-->>Page: { results, readings }
     Page->>LB: render(results)
-    Page->>GM: mount(container)
+    Page->>GM: mount(container, results)
     Page->>DL: probeLive(2000)
     DL->>Live: GET /api/live
     alt responds within 2s with valid JSON
@@ -190,7 +196,7 @@ sequenceDiagram
         Page-->>Header: badge = "👻 LIVE"
     else timeout or error or missing fields
         DL-->>Page: null
-        Page->>GM: startReplay(readings for default object)
+        Page->>GM: startReplay(readings for default object, baselineAvgRssi)
         Page-->>Header: badge = "🔁 REPLAY"
     end
 ```
@@ -205,13 +211,36 @@ sequenceDiagram
 
     UI->>GM: select object from dropdown
     GM->>GM: stop() — clear existing interval
-    GM->>GM: filter readings by object
+    GM->>GM: filter readings by object, look up baselineAvgRssi
     GM->>Timer: setInterval(tick, 500)
     loop every 500ms
         Timer->>GM: tick()
         GM->>GM: advance index (mod length)
-        GM->>GM: updateDisplay(reading[index])
+        GM->>GM: updateDisplay(reading[index], baselineAvgRssi)
     end
+```
+
+### Live Poll Loop
+
+```mermaid
+sequenceDiagram
+    participant GM as GhostMeter
+    participant Live as /api/live
+
+    loop until stop() or 3 failures
+        GM->>Live: await fetch /api/live
+        Live-->>GM: response
+        GM->>GM: validate response
+        alt valid
+            GM->>GM: updateDisplay(liveReading)
+            GM->>GM: failCount = 0
+        else invalid / timeout
+            GM->>GM: failCount++
+            GM->>GM: retain last display
+        end
+        GM->>GM: await sleep(1000)
+    end
+    GM->>GM: switch to replay mode if failCount >= 3
 ```
 
 ## Key Functions with Formal Specifications
@@ -253,29 +282,33 @@ function sanitise(obj: Record<string, unknown>): Record<string, unknown>
 - `obj` is a plain object (not null, not an array)
 
 **Postconditions:**
-- Returns a shallow copy with any key matching `/ssid|bssid|mac|physical_address/i` removed
+- Returns a shallow copy with any key whose lowercase name is an exact match for `ssid`, `bssid`, `mac`, or `physical_address` removed
 - Input object is not mutated
 
 **Loop Invariant**: every key processed so far that matched the privacy pattern is absent from the output object.
 
-### `buildMeterPath(signalPct, radiusPx)`
+### `buildMeterPath(fraction, radiusPx)`
 
 ```typescript
-function buildMeterPath(signalPct: number, radiusPx: number): string
+function buildMeterPath(fraction: number, radiusPx: number): string
 ```
 
 **Preconditions:**
-- `signalPct` ∈ [0, 100]
+- `fraction` ∈ [0, 1] (0 = fully left / no deflection, 1 = fully right)
 - `radiusPx` > 0
 
 **Postconditions:**
-- Returns an SVG arc path string for a semicircular arc covering `signalPct / 100 * 180` degrees
-- Returns the empty-arc path string (zero-length arc) when `signalPct === 0`
+- Returns an SVG arc path string for a semicircular arc covering `fraction * 180` degrees
+- Returns the empty-arc path string (zero-length arc) when `fraction === 0`
 
-### `startReplay(readings)`
+**Callers compute fraction as:**
+- Replay: `fraction = clamp((relDb + 10) / 20, 0, 1)` where `relDb = reading.rssi - baselineAvgRssi`
+- Live: `fraction = clamp((rssi - (-80)) / 50, 0, 1)`
+
+### `startReplay(readings, baselineAvgRssi)`
 
 ```typescript
-function startReplay(readings: ReadingEntry[]): void
+function startReplay(readings: ReadingEntry[], baselineAvgRssi: number): void
 ```
 
 **Preconditions:**
@@ -285,7 +318,7 @@ function startReplay(readings: ReadingEntry[]): void
 **Postconditions:**
 - A `setInterval` fires every 500 ms, advancing a module-level index through `readings`
 - Index wraps: `index = (index + 1) % readings.length`
-- Each tick calls `updateDisplay(readings[index])`
+- Each tick calls `updateDisplay(readings[index], baselineAvgRssi)`
 
 **Loop Invariant**: `0 ≤ index < readings.length` before and after every tick.
 
@@ -296,25 +329,26 @@ function startReplay(readings: ReadingEntry[]): void
 ```pascal
 PROCEDURE initPage()
   SEQUENCE
-    { results, readings } ← await loadAll()
-    
+    { results, readings } <- await loadAll()
+
     IF loadAll raised an error THEN
       showErrorBanner("👻 The spirits couldn't load the data. Refresh to try again.")
       RETURN
     END IF
-    
+
     renderLeaderboard(results)
-    mountGhostMeter(container)
-    
-    liveData ← await probeLive(2000)
-    
+    mountGhostMeter(container, results)
+
+    liveData <- await probeLive(2000)
+
     IF liveData IS NOT NULL THEN
       setBadge("👻 LIVE")
       startLive(pollLive)
     ELSE
-      defaultObject ← first non-baseline object in results
+      defaultObject <- first non-baseline object in results
+      baselineAvgRssi <- avg_rssi of defaultObject's baseline entry in results
       setBadge("🔁 REPLAY")
-      startReplay(filterReadings(readings, defaultObject.object))
+      startReplay(filterReadings(readings, defaultObject.object), baselineAvgRssi)
     END IF
   END SEQUENCE
 END PROCEDURE
@@ -325,58 +359,92 @@ END PROCEDURE
 ```pascal
 PROCEDURE sanitiseArray(arr)
   INPUT: arr — array of raw JSON objects
-  OUTPUT: arr — same array, each object privacy-scrubbed
+  OUTPUT: new array — each object privacy-scrubbed, originals not mutated
+
+  PRIVACY_KEYS = { "ssid", "bssid", "mac", "physical_address" }
+  result = []
 
   FOR each item IN arr DO
+    newItem = {}
     FOR each key IN item.keys() DO
-      IF key MATCHES /ssid|bssid|mac|physical_address/i THEN
-        DELETE item[key]
+      IF key.toLowerCase() NOT IN PRIVACY_KEYS THEN
+        newItem[key] = item[key]
       END IF
     END FOR
+    result.push(newItem)
   END FOR
-  
-  RETURN arr
+
+  RETURN result
 END PROCEDURE
 ```
 
-### Ghost Meter Tick
+### Ghost Meter Tick (Replay)
 
 ```pascal
 PROCEDURE tick()
   SEQUENCE
-    index ← (index + 1) MOD readings.length
-    reading ← readings[index]
-    
-    signalPct ← reading.signal        // 0–100
-    rssi      ← reading.rssi          // negative dBm
-    
-    arcPath ← buildMeterPath(signalPct, METER_RADIUS)
+    index <- (index + 1) MOD readings.length
+    reading <- readings[index]
+
+    relDb    <- reading.rssi - baselineAvgRssi     // e.g. -45.13 - (-48.29) = +3.16
+    fraction <- clamp((relDb + 10) / 20, 0, 1)    // 0..1
+
+    arcPath <- buildMeterPath(fraction, METER_RADIUS)
     svgArc.setAttribute("d", arcPath)
-    
-    labelRSSI.textContent   ← rssi + " dBm"
-    labelSignal.textContent ← signalPct + "%"
-    labelBand.textContent   ← reading.band
-    labelChannel.textContent ← reading.channel
-    
-    // Colour transition: deep red → orange → green as signal rises
-    hue ← 10 + (signalPct / 100) * 110   // 10° (red) → 120° (green)
-    svgArc.style.stroke ← "hsl(" + hue + ", 90%, 55%)"
+
+    // Colour: hue 10 (red) -> 120 (green) as fraction 0->1
+    hue <- 10 + fraction * 110
+    svgArc.style.stroke <- "hsl(" + hue + ", 90%, 55%)"
+
+    labelRSSI.textContent    <- reading.rssi + " dBm"
+    labelRelDb.textContent   <- (relDb >= 0 ? "+" : "") + relDb.toFixed(1) + " dB"
+    labelBand.textContent    <- reading.band
+    labelChannel.textContent <- reading.channel
   END SEQUENCE
+END PROCEDURE
+```
+
+### Ghost Meter Live Poll Loop
+
+```pascal
+PROCEDURE livePollLoop()
+  failCount <- 0
+
+  WHILE NOT stopped DO
+    TRY
+      response <- await fetchWithTimeout("/api/live", 2000)
+      IF response.ok AND isValidLiveReading(response.json()) THEN
+        updateDisplayLive(response.json())
+        failCount <- 0
+      ELSE
+        failCount <- failCount + 1
+      END IF
+    CATCH
+      failCount <- failCount + 1
+    END TRY
+
+    IF failCount >= 3 THEN
+      switchToReplay()
+      RETURN
+    END IF
+
+    await sleep(1000)
+  END WHILE
 END PROCEDURE
 ```
 
 ## File Structure
 
 ```
-dashboard/
-├── index.html          ← single HTML entry point; loads app.js and style.css
-├── style.css           ← all styles; uses CSS custom properties for theme
-├── app.js              ← all JS; vanilla ES2020, no dependencies
-└── data/
-    ├── results.json
-    └── readings.json
-
-vercel.json             ← placed at repo root (or dashboard/ root for Vercel project root config)
+haunted-signal-lab/
+├── vercel.json             <- repo root; framework null, outputDirectory "dashboard"
+└── dashboard/
+    ├── index.html          <- loads style.css and app.js (defer, not type=module)
+    ├── style.css           <- all styles; uses CSS custom properties for theme
+    ├── app.js              <- all JS; vanilla ES2020, no dependencies, global scope via defer
+    └── data/
+        ├── results.json
+        └── readings.json
 ```
 
 ## CSS Theme Variables
@@ -398,21 +466,16 @@ vercel.json             ← placed at repo root (or dashboard/ root for Vercel p
 
 ## Vercel Configuration
 
-A `vercel.json` at the site root ensures `/api/live` returns a graceful 404 JSON response (not a Vercel error page) when the live endpoint is absent, so the client's `probeLive` function receives a non-200 status and falls back to replay mode cleanly.
+`vercel.json` at repo root:
 
 ```json
 {
-  "rewrites": [],
-  "headers": [
-    {
-      "source": "/api/(.*)",
-      "headers": [{ "key": "Content-Type", "value": "application/json" }]
-    }
-  ]
+  "framework": null,
+  "outputDirectory": "dashboard"
 }
 ```
 
-In practice, Vercel returns 404 for any path with no matching file or function. The `probeLive` function treats any non-200 as a fallback trigger, so no special rewrite rule is required — the 404 is already a valid signal to fall back.
+`framework: null` tells Vercel this is a plain static site with no framework build step. `outputDirectory: "dashboard"` points Vercel at the right subdirectory. No `buildCommand` is set. No `Content-Type` header rule for `/api` paths — Vercel returns 404 for any `/api/*` path with no matching file or function, which is a non-200 status and correctly triggers the replay fallback.
 
 ## Error Handling
 
@@ -423,6 +486,7 @@ In practice, Vercel returns 404 for any path with no matching file or function. 
 | `readings.json` has no readings for selected object | Ghost meter shows "No signal data" placeholder |
 | `/api/live` times out or returns non-200 | Silent fallback to replay; badge shows "🔁 REPLAY" |
 | `/api/live` returns JSON missing required fields | Treated as invalid; fallback to replay |
+| 3 consecutive live-poll failures | Switch to replay; badge shows "🔁 REPLAY" |
 | Browser has no network | Same as fetch failure above |
 
 ## Testing Strategy
@@ -433,12 +497,10 @@ Each pure function (`sanitise`, `buildMeterPath`, `rankObjects`) is testable in 
 
 ### Property-Based Testing Approach
 
-**Property Test Library**: Manual assertion-based tests in `test.html` (no external library, keeping to the no-build-step constraint).
-
 Key properties to verify:
-- `sanitise(obj)` never returns an object containing a key matching the privacy pattern
-- `buildMeterPath(0, r)` produces a valid SVG path string
-- `buildMeterPath(100, r)` produces an arc that spans the full semicircle
+- `sanitise(obj)` never returns an object containing a privacy key
+- `buildMeterPath(0, r)` produces the empty-arc path
+- `buildMeterPath(1, r)` produces an arc that spans the full 180° semicircle
 - `rankObjects(results)` returns only entries where `!object.startsWith("baseline")`
 - `rankObjects(results)` is sorted: `result[i].gain_db >= result[i+1].gain_db` for all i
 
@@ -446,12 +508,13 @@ Key properties to verify:
 
 Manual smoke test checklist:
 1. Open `dashboard/index.html` via a local static server (`python -m http.server`)
-2. Verify leaderboard shows strainer (5.27 dB), wok (3.16 dB), tin (2.63 dB) in that order
-3. Verify caveat banner is visible without scrolling on desktop and mobile
-4. Verify ghost meter animates through readings when no live API is present
-5. Verify object selector changes the replay data
-6. Verify "🔁 REPLAY" badge appears (live API absent locally)
-7. Open DevTools Network tab and confirm no request contains MAC/SSID fields in the response
+2. Verify leaderboard shows strainer (5.27 dB), wok (3.16 dB), metal tin (2.63 dB) in that order — no medals
+3. Verify leaderboard shows each object's avg_rssi alongside its baseline's avg_rssi
+4. Verify caveat banner is visible without scrolling on desktop and mobile
+5. Verify ghost meter arc moves based on rssi-vs-baseline, with scale labels −10 dB and +10 dB
+6. Verify object selector changes the replay data
+7. Verify "🔁 REPLAY" badge appears (live API absent locally)
+8. Open DevTools Network tab and confirm no request contains MAC/SSID fields in the response
 
 ## Performance Considerations
 
@@ -462,9 +525,10 @@ Manual smoke test checklist:
 
 ## Security Considerations
 
-- **Privacy**: the `sanitise()` function runs over every object in both JSON arrays before any data touches the DOM. Keys matching `ssid`, `bssid`, `mac`, or `physical_address` (case-insensitive) are deleted.
+- **Privacy**: the `sanitise()` function runs over every object in both JSON arrays before any data touches the DOM. Keys with an exact lowercase match for `ssid`, `bssid`, `mac`, or `physical_address` are removed.
 - **XSS**: all dynamic content is set via `textContent` or controlled SVG attribute values, never `innerHTML` with untrusted strings.
-- **CSP**: a `<meta http-equiv="Content-Security-Policy">` tag restricts scripts to `'self'` and the Google Fonts CDN.
+- **CSP**: a `<meta http-equiv="Content-Security-Policy">` tag restricts scripts to `'self'`; `style-src` allows `fonts.googleapis.com`; `font-src` allows `fonts.gstatic.com`.
+- **Script loading**: `app.js` is loaded with `<script defer src="app.js">`, not as a `type="module"` ES module, keeping global scope and avoiding CORS restrictions when opened as a local file.
 
 ## Dependencies
 
@@ -477,11 +541,9 @@ Manual smoke test checklist:
 
 ## Correctness Properties
 
-*A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
-
 ### Property 1: Privacy invariant
 
-*For any* array of raw data objects, after `sanitise` is applied to each object, no key in the resulting object satisfies `/ssid|bssid|mac|physical_address/i`.
+*For any* array of raw data objects, after `sanitise` is applied to each object, no key in the resulting object has a lowercase name that is an exact match for `ssid`, `bssid`, `mac`, or `physical_address`.
 
 **Validates: Requirements 6.1**
 
@@ -505,15 +567,15 @@ Manual smoke test checklist:
 
 ### Property 5: Leaderboard entry rendering completeness
 
-*For any* `ResultEntry` passed to the leaderboard renderer, the rendered output contains the object name, gain value in dB, average RSSI, and baseline name.
+*For any* `ResultEntry` passed to the leaderboard renderer, the rendered output contains the object name, gain value in dB, the object's own avg_rssi, its baseline's avg_rssi, and the baseline name. No rank medals are rendered.
 
 **Validates: Requirements 1.3**
 
 ### Property 6: Meter arc range
 
-*For any* call `buildMeterPath(p, r)` where `0 ≤ p ≤ 100` and `r > 0`, the returned SVG arc path subtends an angle between 0° and 180° inclusive, proportional to `p`.
+*For any* call `buildMeterPath(f, r)` where `0 ≤ f ≤ 1` and `r > 0`, the returned SVG arc path subtends an angle between 0° and 180° inclusive, equal to `f * 180°`.
 
-**Validates: Requirements 2.1**
+**Validates: Requirements 2.1, 2.8**
 
 ### Property 7: Replay index bounds
 
@@ -523,7 +585,7 @@ Manual smoke test checklist:
 
 ### Property 8: Replay colour range
 
-*For any* signal percentage `p` in `[0, 100]`, the computed arc stroke hue is in `[10, 120]` degrees.
+*For any* fraction `f` in `[0, 1]`, the computed arc stroke hue is in `[10, 120]` degrees.
 
 **Validates: Requirements 2.4**
 
@@ -543,4 +605,4 @@ Manual smoke test checklist:
 
 *For any* startup sequence, the dashboard is in exactly one mode (LIVE or REPLAY) at any point in time, never both simultaneously.
 
-**Validates: Requirements 3.6**
+**Validates: Requirements 3.7**

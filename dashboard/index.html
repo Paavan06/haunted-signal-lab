@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;">
+  <title>🎃 Haunted Signal Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>🎃 Haunted Signal Lab</h1>
+    <span id="mode-badge" class="badge">🔁 REPLAY</span>
+  </header>
+
+  <div id="error-banner" class="error-banner hidden"></div>
+
+  <main id="main-content">
+    <div class="caveat-banner" id="caveat-banner">
+      <p>Measured over two nights, each object compared with that night's baseline. The empty-setup signal shifted 6.2 dB between nights — larger than all the measured gains — so this ranking is tentative. No winner can be declared with confidence.</p>
+    </div>
+
+    <div class="two-col-grid">
+      <section class="card" id="leaderboard-card">
+        <h2>📡 Signal Leaderboard</h2>
+        <div id="leaderboard-container"></div>
+      </section>
+
+      <section class="card" id="ghost-meter-card">
+        <h2>👻 Ghost Meter</h2>
+        <div id="ghost-meter-container"></div>
+      </section>
+    </div>
+
+    <section class="card full-width" id="science-card">
+      <details>
+        <summary><h2>🔬 The Science</h2></summary>
+
+        <div class="science-section">
+          <h3>Signal Reflection</h3>
+          <p>Metal surfaces act as reflectors for radio waves, much like a parabolic dish redirects sound or light. Curved or bowl-shaped metal objects can focus reflected energy toward a receiver, increasing the received power at that location. Reflection is a likely explanation for the gains observed for the wok, strainer, and metal tin — but it is not the only possible factor, and the results are not conclusive.</p>
+        </div>
+
+        <div class="science-section">
+          <h3>Faraday Cages</h3>
+          <p>A conductive enclosure attenuates electromagnetic fields by redistributing charges on its surface. This is an established physics principle. None of the objects tested here were evaluated as Faraday cages; the gains measured for all three objects are more consistent with reflection than shielding.</p>
+        </div>
+
+        <div class="science-section">
+          <h3>Measurement Uncertainty</h3>
+          <p>RSSI varies moment-to-moment due to multipath, interference, and adapter firmware. All conclusions are based on 45-sample averages per run. The 6.2 dB drift between the Day 1 and Day 2 baselines is larger than all of the measured gains (wok +3.16 dB, strainer +5.27 dB, metal tin +2.63 dB), so no object can be declared the winner.</p>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <p>Data collected with <a href="https://github.com/Paavan06/haunted-signal-lab" rel="noopener">Haunted Signal Lab Collector</a>. Results are illustrative; see caveat above.</p>
+  </footer>
+
+  <script defer src="app.js"></script>
+</body>
+</html>

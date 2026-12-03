@@ -1,7 +1,5 @@
-# Haunted Signal Lab
-A Halloween-themed app that tests household objects (wok, strainer, can
-reflector, foil pumpkin, sealed tin) as DIY WiFi signal boosters, and
-shows the results on a spooky "ghost meter" dashboard.
+﻿# Haunted Signal Lab
+A Halloween-themed app that tests household objects (wok, strainer, metal tin) as DIY WiFi signal boosters, and shows the results on a spooky "ghost meter" dashboard.
 
 Stack:
 - collector/: Python 3.11, standard library only (no pip installs), Windows 11.

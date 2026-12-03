@@ -2,146 +2,105 @@
 
 ## Overview
 
-Build a no-build-step static site (`dashboard/index.html`, `dashboard/style.css`, `dashboard/app.js`, and a repo-root `vercel.json`) that loads two JSON data files, ranks tested household objects by WiFi signal gain, animates a ghost-meter SVG arc, probes a live API endpoint on startup with silent replay fallback, and enforces privacy sanitisation — all in vanilla HTML/CSS/ES2020.
+Build a no-build-step static site (`dashboard/index.html`, `dashboard/style.css`, `dashboard/app.js`, and a repo-root `vercel.json`) that loads two JSON data files, ranks tested household objects by WiFi signal gain, animates a ghost-meter SVG arc driven by rssi-vs-baseline (not signal%), probes a live API endpoint on startup with silent replay fallback, and enforces privacy sanitisation — all in vanilla HTML/CSS/ES2020.
 
 ## Tasks
 
-- [ ] 1. Create project skeleton — `index.html`, `style.css`, `app.js`, and `vercel.json`
-  - Create `dashboard/index.html` with HTML5 boilerplate, `<meta charset>`, viewport meta, CSP meta tag (`script-src 'self'`; `style-src 'self' fonts.googleapis.com`; `font-src fonts.gstatic.com`), Google Fonts `<link>` for Creepster with `display=swap`, and `<link>`/`<script>` tags wiring `style.css` and `app.js`
+- [x] 1. Create project skeleton — `index.html`, `style.css`, `app.js`, and `vercel.json`
+  - Create `dashboard/index.html` with HTML5 boilerplate, `<meta charset>`, viewport meta, CSP meta tag (`script-src 'self'`; `style-src 'self' fonts.googleapis.com`; `font-src fonts.gstatic.com`), Google Fonts `<link>` for Creepster with `display=swap`, `<link>` for `style.css`, and `<script defer src="app.js">` (NOT type="module")
   - Create `dashboard/style.css` with all CSS custom properties (`--bg: #0d0d1a`, `--surface: #1a1a2e`, `--border: #2d2d4e`, `--accent-orange: #ff6b35`, `--accent-purple: #7b2d8b`, `--accent-green: #39d353`, `--text-primary: #e8e8f0`, `--text-muted: #8888aa`, `--font-heading: 'Creepster', cursive`, `--font-body: system-ui, sans-serif`) and a bare-bones layout reset
-  - Create `dashboard/app.js` as an empty ES module with a `DOMContentLoaded` listener that calls `initPage()`
-  - Create `vercel.json` at repo root with a `headers` rule that sets `Content-Type: application/json` on `/api/*` paths (Vercel returns 404 for unmatched paths, which triggers replay fallback)
-  - _Requirements: 9.1, 9.2, 10.1, 10.2_
+  - Create `dashboard/app.js` as a plain (non-module) script with a `DOMContentLoaded` listener that calls `initPage()`; all functions are defined in global script scope
+  - Create `vercel.json` at repo root with `"framework": null` and `"outputDirectory": "dashboard"` — no buildCommand, no Content-Type header rule for /api
+  - _Requirements: 9.1, 9.2, 10.1, 10.2, 10.3_
 
-- [ ] 2. Implement `sanitise()` and `loadAll()`
-  - [ ] 2.1 Implement `sanitise(obj)` in `app.js`
+- [x] 2. Implement `sanitise()` and `loadAll()`
+  - [x] 2.1 Implement `sanitise(obj)` in `app.js`
     - Accept a plain object; return a shallow copy with any key whose lowercase value is an exact match for `ssid`, `bssid`, `mac`, or `physical_address` removed; if a property value is itself a plain object, recursively sanitise it; never mutate the input
     - _Requirements: 6.1, 6.2_
 
-  - [ ]* 2.2 Write property test for `sanitise()` — Property 1: Privacy invariant
-    - **Property 1: Privacy invariant** — for any object, after `sanitise`, no key matches the privacy pattern
-    - **Validates: Requirements 6.1**
-    - Add assertions to `dashboard/test.html` (plain `console.assert`-based file, no test runner)
-
-  - [ ]* 2.3 Write property test for `sanitise()` — Property 2: Sanitiser immutability
-    - **Property 2: Sanitiser immutability** — the original object's keys and values are unchanged after `sanitise` returns
-    - **Validates: Requirements 6.2**
-
-  - [ ] 2.4 Implement `loadAll()` in `app.js`
+  - [x] 2.4 Implement `loadAll()` in `app.js`
     - Fetch `data/results.json` and `data/readings.json` in parallel with `Promise.all`; on any network error, non-200 status, or non-array JSON body, throw an `Error` with a human-readable message identifying the failing file; on success, run each array element through `sanitise()` before returning `{ results, readings }`
     - _Requirements: 7.1, 7.2, 7.3_
 
-  - [ ]* 2.5 Write unit tests for `loadAll()` error branches
-    - Use `fetch` stubs in `test.html` to verify the error message identifies the file name and that success paths return sanitised arrays
-    - _Requirements: 7.1, 7.2_
-
-- [ ] 3. Implement `rankObjects()` and render the Leaderboard
-  - [ ] 3.1 Implement `rankObjects(results)` in `app.js`
+- [x] 3. Implement `rankObjects()` and render the Leaderboard
+  - [x] 3.1 Implement `rankObjects(results)` in `app.js`
     - Filter out entries where `object.startsWith("baseline")`; sort remaining entries by `gain_db` descending, treating `null` as lower than any numeric value; return the sorted array
     - _Requirements: 1.1, 1.2_
 
-  - [ ]* 3.2 Write property test for `rankObjects()` — Property 3: Leaderboard excludes baselines
-    - **Property 3: Leaderboard excludes baselines** — every entry in the return value satisfies `!entry.object.startsWith("baseline")`
-    - **Validates: Requirements 1.1**
-
-  - [ ]* 3.3 Write property test for `rankObjects()` — Property 4: Leaderboard descending order
-    - **Property 4: Leaderboard descending order** — `result[i].gain_db >= result[i+1].gain_db` for all adjacent pairs
-    - **Validates: Requirements 1.2**
-
-  - [ ] 3.4 Implement `renderLeaderboard(results, container)` in `app.js`
-    - For each ranked entry, build a row using `textContent` only: rank medal (🥇🥈🥉 for top three, plain number thereafter), object name, `gain_db` formatted to two decimal places with a leading `+` for positives and `−` for negatives followed by `" dB"`, "Avg RSSI" label with the `avg_rssi` value, and baseline name from the `baseline` field or `"baseline"` if absent; add an "alt baseline" label for entries whose `baseline === "baseline-end"`; if the ranked list is empty, display "No contestants found"
+  - [x] 3.4 Implement `renderLeaderboard(results, container)` in `app.js`
+    - Look up each ranked entry's baseline avg_rssi from results (using the entry's `baseline` field or `"baseline"` if absent)
+    - For each ranked entry, build a row using `textContent` only: object name, `gain_db` formatted to two decimal places with a leading `+` for positives and `−` for negatives followed by `" dB"`, the object's own `avg_rssi` labelled "Avg RSSI", its baseline's `avg_rssi` labelled "Baseline Avg RSSI", and the baseline name; add an "alt baseline" label for entries whose `baseline === "baseline-end"`; NO rank medals, NO "winner" wording
+    - If the ranked list is empty, display "No contestants found"
     - _Requirements: 1.3, 1.4, 1.5_
 
-  - [ ]* 3.5 Write property test for entry rendering — Property 5: Leaderboard entry rendering completeness
-    - **Property 5: Leaderboard entry rendering completeness** — rendered output contains object name, gain value in dB, avg RSSI, and baseline name for every entry
-    - **Validates: Requirements 1.3**
+- [x] 4. Checkpoint — core data layer complete
+  - Confirm `sanitise`, `loadAll`, `rankObjects`, and `renderLeaderboard` are wired; open `dashboard/index.html` via `python -m http.server` and confirm the leaderboard renders strainer → wok → metal tin with avg_rssi and baseline avg_rssi columns, no medals.
 
-- [ ] 4. Checkpoint — core data layer complete
-  - Ensure all tests in `test.html` pass, ask the user if questions arise.
+- [x] 5. Implement `buildMeterPath()` and mount the GhostMeter SVG
+  - [x] 5.1 Implement `buildMeterPath(fraction, radiusPx)` in `app.js`
+    - Accept `fraction` ∈ [0, 1] and `radiusPx` > 0; return an SVG arc path string for a semicircular arc (left to right, 0°–180°) whose sweep equals `fraction * 180` degrees; return an empty-arc (zero-length) path string when `fraction === 0`
+    - _Requirements: 2.1, 2.8_
 
-- [ ] 5. Implement `buildMeterPath()` and mount the GhostMeter SVG
-  - [ ] 5.1 Implement `buildMeterPath(signalPct, radiusPx)` in `app.js`
-    - Return an SVG arc path string for a semicircular arc (0°–180°) whose sweep angle equals `signalPct / 100 * 180` degrees; return an empty-arc (zero-length) path string when `signalPct === 0`; both inputs are validated: `signalPct ∈ [0, 100]`, `radiusPx > 0`
-    - _Requirements: 2.1_
+  - [x] 5.3 Add GhostMeter HTML structure and mount logic in `app.js`
+    - Add the SVG element (semicircle arc, background track, scale labels "−10 dB" at left and "+10 dB" at right), numeric readout labels (rssi in dBm, relDb with sign, band, channel) below the arc, and the object-selector `<select>` populated from the non-baseline objects in `results`; wire the `change` event on the selector to restart replay for the chosen object
+    - In live mode, replace the arc scale labels with "−80 dBm" at left and "−30 dBm" at right
+    - _Requirements: 2.3, 2.5, 2.6, 2.8_
 
-  - [ ]* 5.2 Write property test for `buildMeterPath()` — Property 6: Meter arc range
-    - **Property 6: Meter arc range** — `buildMeterPath(p, r)` returns a valid SVG arc path for all `p ∈ [0, 100]`, `r > 0`; at `p=0` it is the empty-arc path; at `p=100` it spans the full 180° semicircle
-    - **Validates: Requirements 2.1**
-
-  - [ ] 5.3 Add GhostMeter HTML structure and mount logic in `app.js`
-    - Add the SVG element with an arc path, numeric readout labels (rssi, signal%, band, channel) below the arc, and the object-selector `<select>` populated from the non-baseline objects in `results`; wire the `change` event on the selector to restart replay for the chosen object
-    - _Requirements: 2.3, 2.5, 2.6_
-
-- [ ] 6. Implement replay mode in GhostMeter
-  - [ ] 6.1 Implement `startReplay(readings)` in `app.js`
-    - Accept a pre-filtered array of `ReadingEntry` objects (length ≥ 1); clear any existing interval; set a module-level index to 0; start a `setInterval` at 500 ms that increments `index = (index + 1) % readings.length` and calls `updateDisplay(readings[index])`; if `readings` is empty, show the "No signal data" placeholder
+- [x] 6. Implement replay mode in GhostMeter
+  - [x] 6.1 Implement `startReplay(readings, baselineAvgRssi)` in `app.js`
+    - Accept a pre-filtered array of `ReadingEntry` objects (length ≥ 1) and the baseline's avg_rssi; clear any existing interval; set a module-level index to 0; start a `setInterval` at 500 ms that increments `index = (index + 1) % readings.length` and calls `updateDisplay(readings[index], baselineAvgRssi)`; if `readings` is empty, show the "No signal data" placeholder
     - _Requirements: 2.1, 2.2, 2.6_
 
-  - [ ]* 6.2 Write property test for `startReplay()` — Property 7: Replay index bounds
-    - **Property 7: Replay index bounds** — `0 ≤ index < readings.length` after every tick for any `readings` array of length ≥ 1
-    - **Validates: Requirements 2.2**
-
-  - [ ] 6.3 Implement `updateDisplay(reading)` in `app.js`
-    - Compute `hue = 10 + (reading.signal / 100) * 110`; set the arc's `d` attribute via `buildMeterPath`; set the arc's `stroke` style to `hsl(hue, 90%, 55%)`; update the rssi, signal%, band, and channel labels via `textContent`
+  - [x] 6.3 Implement `updateDisplay(reading, baselineAvgRssi)` in `app.js`
+    - Compute `relDb = reading.rssi - baselineAvgRssi`; compute `fraction = Math.max(0, Math.min(1, (relDb + 10) / 20))`; set the arc's `d` attribute via `buildMeterPath(fraction, METER_RADIUS)`; compute `hue = 10 + fraction * 110`; set the arc's `stroke` style to `hsl(hue, 90%, 55%)`; update rssi label with `reading.rssi + " dBm"`, relDb label with sign-prefixed one-decimal string, band, and channel labels — all via `textContent`
     - _Requirements: 2.3, 2.4_
 
-  - [ ]* 6.4 Write property test for `updateDisplay()` — Property 8: Replay colour range
-    - **Property 8: Replay colour range** — for any `signal ∈ [0, 100]`, the computed hue is in `[10, 120]`
-    - **Validates: Requirements 2.4**
-
-  - [ ]* 6.5 Write property test for object selector — Property 9: Object selector filters replay data
-    - **Property 9: Object selector filters replay data** — after a selector change, every reading cycled by the meter has `object === selectedName`
-    - **Validates: Requirements 2.5_
-
-- [ ] 7. Implement `probeLive()` and live mode
-  - [ ] 7.1 Implement `probeLive(timeoutMs)` in `app.js`
+- [x] 7. Implement `probeLive()` and live mode
+  - [x] 7.1 Implement `probeLive(timeoutMs)` in `app.js`
     - Use `Promise.race` between a `fetch('/api/live')` and a timeout promise; return a `LiveReading` only if the response arrives within `timeoutMs`, has HTTP 200, and the JSON body contains `rssi` (number), `signal` (number), `band` (string), `channel` (number); return `null` in all other cases — never throw or reject
     - _Requirements: 3.1, 3.3_
 
-  - [ ]* 7.2 Write property test for `probeLive()` — Property 10: Live fallback guarantee
-    - **Property 10: Live fallback guarantee** — `probeLive` returns `null` and never throws for timeout, non-200 status, missing fields, and wrong field types
-    - **Validates: Requirements 3.3**
-
-  - [ ] 7.3 Implement `startLive(pollFn)` in `app.js`
-    - In live mode, poll `pollFn` every 500 ms; on a valid response call `updateDisplay`; track consecutive failures; after 3 consecutive failures switch to replay mode (call `startReplay` with the current object's readings) and update the mode badge to "🔁 REPLAY"
+  - [x] 7.3 Implement `startLive(pollFn)` in `app.js`
+    - Use an async loop (not setInterval): await `pollFn()`, call `updateDisplayLive(reading)` on a valid response (compute `fraction = clamp((rssi - (-80)) / 50, 0, 1)`, drive the arc with that fraction and raw rssi); then `await sleep(1000)` before the next poll; track consecutive failures; after 3 consecutive failures switch to replay mode (call `startReplay` with the current default object's readings and baselineAvgRssi) and update the mode badge to "🔁 REPLAY"; set a module-level `stopped` flag that the loop checks to exit cleanly when `stop()` is called
     - _Requirements: 3.4, 3.5, 3.7_
 
-  - [ ]* 7.4 Write unit tests for live-mode failure transitions
-    - Simulate 3 consecutive failed polls and assert the badge switches to "🔁 REPLAY" and `startReplay` is invoked
-    - _Requirements: 3.5_
-
-- [ ] 8. Implement `initPage()` — startup orchestration
-  - [ ] 8.1 Write `initPage()` in `app.js`
-    - Call `loadAll()` inside a try/catch; on error, render the full-viewport error banner and return; on success, call `renderLeaderboard(results, container)`, mount the GhostMeter, then call `probeLive(2000)`; if the result is a valid `LiveReading`, call `startLive` and set the badge to "👻 LIVE"; otherwise call `startReplay` with the first non-baseline object's readings and set the badge to "🔁 REPLAY"; enforce mode exclusivity — only one mode is active at a time
+- [x] 8. Implement `initPage()` — startup orchestration
+  - [x] 8.1 Write `initPage()` in `app.js`
+    - Call `loadAll()` inside a try/catch; on error, render the full-viewport error banner and return; on success, call `renderLeaderboard(results, container)`, mount the GhostMeter (populate object selector from non-baseline results), then call `probeLive(2000)`; if the result is a valid `LiveReading`, call `startLive` and set the badge to "👻 LIVE"; otherwise determine the first non-baseline object, look up its baseline avg_rssi from results, call `startReplay(filteredReadings, baselineAvgRssi)` and set the badge to "🔁 REPLAY"; enforce mode exclusivity — only one mode is active at a time
     - _Requirements: 3.1, 3.2, 3.3, 3.6, 3.7, 7.1, 7.3_
 
-  - [ ]* 8.2 Write property test for mode exclusivity — Property 11: Mode exclusivity
-    - **Property 11: Mode exclusivity** — at any point in startup, the dashboard is in exactly one mode (LIVE or REPLAY), never both
-    - **Validates: Requirements 3.7**
-    - Add assertions to `dashboard/test.html`
-
-- [ ] 9. Add page layout, CaveatBanner, and SciencePanel to `index.html` and `style.css`
-  - [ ] 9.1 Add the full page layout in `index.html`
-    - Add header (title + live/replay badge placeholder), full-width CaveatBanner with the exact uncertainty text, two-column grid wrapper containing the leaderboard card and ghost meter card, full-width SciencePanel card (expandable `<details>`/`<summary>`) with signal-reflection, Faraday-cage, and measurement-uncertainty sections, and a footer with data credit and timestamp; use `textContent` for all dynamic text
+- [x] 9. Add page layout, CaveatBanner, and SciencePanel to `index.html` and `style.css`
+  - [x] 9.1 Add the full page layout in `index.html`
+    - Add header (title + live/replay badge placeholder), full-width CaveatBanner with the exact text: "Measured over two nights, each object compared with that night's baseline. The empty-setup signal shifted 6.2 dB between nights — larger than all the measured gains — so this ranking is tentative. No winner can be declared with confidence."
+    - Add two-column grid wrapper containing the leaderboard card and ghost meter card
+    - Add full-width SciencePanel card (expandable `<details>`/`<summary>`) with three sections:
+      1. Signal Reflection: metal surfaces reflect radio waves; curved/bowl shapes can focus energy toward a receiver; reflection is a likely (not proven) explanation for all three objects
+      2. Faraday Cages: general science only — conductive enclosures attenuate EM fields; do NOT say any tested object was a Faraday cage, and do NOT make any claim about the objects being placed near or around the router (objects were placed at the USB WiFi adapter); refer to the third object as "metal tin" throughout
+      3. Measurement Uncertainty: RSSI varies due to multipath/interference/firmware; the 6.2 dB drift is larger than ALL measured gains (wok +3.16, strainer +5.27, metal tin +2.63); no winner can be declared
+    - Add a footer linking to https://github.com/Paavan06/haunted-signal-lab; use `textContent` for all dynamic text
     - _Requirements: 4.1, 4.2, 5.1, 5.2, 5.3_
 
-  - [ ] 9.2 Add responsive CSS to `style.css`
+  - [x] 9.2 Add responsive CSS to `style.css`
     - Default (< 640 px): all cards stack full-width in a single column; at `min-width: 640px`: leaderboard and ghost meter sit side-by-side in a two-column grid, CaveatBanner and SciencePanel span full width; apply all CSS custom properties from the design theme to background, surface, borders, accent colours, and fonts
     - _Requirements: 8.1, 8.2, 8.3_
 
-- [ ] 10. Final checkpoint — wire everything together and validate
-  - Confirm `initPage()` is called on `DOMContentLoaded`; open `dashboard/index.html` via `python -m http.server` and verify leaderboard shows strainer → wok → tin in that order; CaveatBanner is visible without scrolling; ghost meter animates in replay mode; object selector switches replay data; "🔁 REPLAY" badge appears; DevTools Network confirms no SSID/MAC fields in fetched responses
-  - Ensure all tests in `test.html` pass, ask the user if questions arise.
+- [x] 10. Final checkpoint — wire everything together and validate
+  - Confirm `initPage()` is called on `DOMContentLoaded`; open `dashboard/index.html` via `python -m http.server` and verify:
+    - Leaderboard shows strainer (5.27 dB) → wok (3.16 dB) → metal tin (2.63 dB), no medals, with Avg RSSI and Baseline Avg RSSI columns
+    - CaveatBanner visible without scrolling, mentions 6.2 dB is larger than all gains
+    - Ghost meter arc moves on the −10..+10 dB scale (not signal%), with scale labels visible
+    - Object selector switches replay data
+    - Science panel says "metal tin", no "sealed tin", no claim about placement near/around the router, Faraday cage is general science
+    - "🔁 REPLAY" badge appears
+    - DevTools Network confirms no SSID/MAC fields in fetched responses
 
 ## Notes
 
-- Tasks marked with `*` are optional and can be skipped for a faster MVP
+- Skip all tasks marked `*` (optional property tests)
 - Each task references specific requirements for traceability
-- Checkpoints ensure incremental validation at logical boundaries
-- Property tests use plain `console.assert` in `dashboard/test.html` — no test runner or build step required
-- Unit tests use `fetch` stubs in the same `test.html` file
-- Property tests validate universal correctness properties; unit tests cover specific examples and error branches
-- The object selector is populated only with non-baseline objects; baseline and baseline-end entries appear in the GhostMeter replay data but are not shown in the leaderboard
+- `app.js` uses global scope (no ES modules) so it works when opened as a local file without a server
+- The object selector is populated only with non-baseline objects; the data name "tin" is displayed as "metal tin" via a display-name helper (data files are never renamed or modified)
+- `baselineAvgRssi` is looked up from `results` by finding the entry whose `object` matches the contestant's `baseline` field (or `"baseline"` if absent)
 
 ## Task Dependency Graph
 
@@ -150,22 +109,15 @@ Build a no-build-step static site (`dashboard/index.html`, `dashboard/style.css`
   "waves": [
     { "id": 0, "tasks": ["1"] },
     { "id": 1, "tasks": ["2.1"] },
-    { "id": 2, "tasks": ["2.2", "2.3", "2.4"] },
-    { "id": 3, "tasks": ["2.5", "3.1"] },
-    { "id": 4, "tasks": ["3.2", "3.3", "3.4"] },
-    { "id": 5, "tasks": ["3.5"] },
-    { "id": 6, "tasks": ["4"] },
-    { "id": 7, "tasks": ["5.1"] },
-    { "id": 8, "tasks": ["5.2", "5.3"] },
-    { "id": 9, "tasks": ["6.1"] },
-    { "id": 10, "tasks": ["6.2", "6.3"] },
-    { "id": 11, "tasks": ["6.4", "6.5", "7.1"] },
-    { "id": 12, "tasks": ["7.2", "7.3"] },
-    { "id": 13, "tasks": ["7.4", "8.1"] },
-    { "id": 14, "tasks": ["8.2", "9.1"] },
-
-    { "id": 15, "tasks": ["9.2"] },
-    { "id": 16, "tasks": ["10"] }
+    { "id": 2, "tasks": ["2.4", "3.1"] },
+    { "id": 3, "tasks": ["3.4"] },
+    { "id": 4, "tasks": ["4"] },
+    { "id": 5, "tasks": ["5.1"] },
+    { "id": 6, "tasks": ["5.3", "6.1"] },
+    { "id": 7, "tasks": ["6.3", "7.1"] },
+    { "id": 8, "tasks": ["7.3", "8.1"] },
+    { "id": 9, "tasks": ["9.1", "9.2"] },
+    { "id": 10, "tasks": ["10"] }
   ]
 }
 ```

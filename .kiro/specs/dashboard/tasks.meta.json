@@ -1,0 +1,331 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create project skeleton — `index.html`, `style.css`, `app.js`, and `vercel.json`": [
+      {
+        "executionId": "85da70b6-f5dd-4175-8137-7eb607aa77c1",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796235263050
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264604946
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264618307
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264647656
+      }
+    ],
+    "2.1 Implement `sanitise(obj)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264605391
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264653013
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264725333
+      }
+    ],
+    "2.4 Implement `loadAll()` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264605618
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264732322
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264762259
+      }
+    ],
+    "3.1 Implement `rankObjects(results)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264605756
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264766457
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264796778
+      }
+    ],
+    "3.4 Implement `renderLeaderboard(results, container)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264605882
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264802190
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264843299
+      }
+    ],
+    "4. Checkpoint — core data layer complete": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606022
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264848627
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264993152
+      }
+    ],
+    "5.1 Implement `buildMeterPath(fraction, radiusPx)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606170
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264999502
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265043569
+      }
+    ],
+    "5.3 Add GhostMeter HTML structure and mount logic in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606282
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265047698
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265103592
+      }
+    ],
+    "6.1 Implement `startReplay(readings, baselineAvgRssi)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606398
+      },
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265108133
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265258506
+      }
+    ],
+    "6.3 Implement `updateDisplay(reading, baselineAvgRssi)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606516
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265263250
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265347913
+      }
+    ],
+    "7.1 Implement `probeLive(timeoutMs)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606644
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265354300
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265425534
+      }
+    ],
+    "7.3 Implement `startLive(pollFn)` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606773
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265430223
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265574391
+      }
+    ],
+    "8.1 Write `initPage()` in `app.js`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264606893
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265574939
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265644590
+      }
+    ],
+    "9.1 Add the full page layout in `index.html`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264607051
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265645122
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265674025
+      }
+    ],
+    "9.2 Add responsive CSS to `style.css`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264607178
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265674297
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265743030
+      }
+    ],
+    "10. Final checkpoint — wire everything together and validate": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264607284
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265743728
+      },
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796313069308
+      }
+    ],
+    "2. Implement `sanitise()` and `loadAll()`": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264762417
+      }
+    ],
+    "3. Implement `rankObjects()` and render the Leaderboard": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796264844451
+      }
+    ],
+    "5. Implement `buildMeterPath()` and mount the GhostMeter SVG": [
+      {
+        "executionId": "c6239fe8-b684-4e16-87d2-b0fae73dfa08",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265103934
+      }
+    ],
+    "6. Implement replay mode in GhostMeter": [
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265348055
+      }
+    ],
+    "7. Implement `probeLive()` and live mode": [
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265574596
+      }
+    ],
+    "8. Implement `initPage()` — startup orchestration": [
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265644757
+      }
+    ],
+    "9. Add page layout, CaveatBanner, and SciencePanel to `index.html` and `style.css`": [
+      {
+        "executionId": "64ccd5e9-8ff0-4263-b9da-b1c087fa43cb",
+        "chatSessionId": "sess_a2d36219-6033-4ccb-82e6-48d40c7fd96a",
+        "timestamp": 1796265743154
+      }
+    ]
+  }
+}
