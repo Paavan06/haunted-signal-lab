@@ -2,7 +2,7 @@
 
 Can a wok summon better WiFi? Haunted Signal Lab tests household metal objects as DIY WiFi signal boosters and shows the results on a spooky "ghost meter" dashboard.
 
-<!-- Live demo: add the Vercel link here -->
+**Live demo:** https://haunted-signal-lab.vercel.app/
 
 ## What it does
 
